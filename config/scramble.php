@@ -36,10 +36,14 @@ return [
      * Cache configuration for the generated OpenAPI document.
      *
      * Use `scramble:cache` to warm the cache and `scramble:clear` to invalidate it.
+     *
+     * Production must use a store that lives outside the container (redis):
+     * the deploy guide warms the cache in a throwaway `run --rm` container,
+     * and a 'file' cache written there is discarded with it.
      */
     'cache' => [
         'key' => 'scramble.openapi',
-        'store' => 'file',
+        'store' => env('SCRAMBLE_CACHE_STORE', 'file'),
     ],
 
     /*

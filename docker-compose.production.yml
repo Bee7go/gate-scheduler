@@ -12,6 +12,15 @@ services:
         condition: service_healthy
     expose:
       - "8080"
+    # start-web.sh daemonizes php-fpm under nginx, so a dead php-fpm leaves
+    # the container "running" while every PHP route answers 502; this makes
+    # that state visible in `docker compose ps` and to anything watching it.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/up || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   worker:
     build:
