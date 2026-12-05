@@ -201,6 +201,22 @@ class AppServiceProvider extends ServiceProvider
             });
     }
 
+    /**
+     * @param  ApiErrorCode[]  $codes
+     */
+    private function addCodeToExistingResponse(mixed $response, array $codes): void
+    {
+        if (! $response instanceof Response || ! isset($response->content['application/json'])) {
+            return;
+        }
+
+        $schema = $response->getContent('application/json');
+
+        if ($schema instanceof Schema && $schema->type instanceof ObjectType && ! $schema->type->hasProperty('code')) {
+            $schema->type->addProperty('code', (new StringType)->enum(array_map(fn (ApiErrorCode $code) => $code->value, $codes)));
+        }
+    }
+
     private function header(string $description): Header
     {
         return (new Header)
@@ -217,6 +233,11 @@ class AppServiceProvider extends ServiceProvider
     {
         foreach ($operation->responses ?? [] as $existing) {
             if (($existing->code ?? null) == $status) {
+                // The generator documented this status itself (newer Scramble
+                // versions emit e.g. their own 429); keep that response but
+                // make sure it still declares the machine-readable code.
+                $this->addCodeToExistingResponse($existing, $codes);
+
                 return;
             }
         }

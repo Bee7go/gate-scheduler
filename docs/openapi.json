@@ -126,28 +126,25 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
+                        "description": "Too many requests",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
                                         "code": {
                                             "type": "string",
                                             "enum": [
                                                 "rate_limited"
                                             ]
-                                        },
-                                        "message": {
-                                            "type": "string"
                                         }
                                     },
                                     "required": [
-                                        "code",
                                         "message"
                                     ]
                                 }
@@ -179,6 +176,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -842,6 +842,57 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -974,57 +1025,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -1157,6 +1157,57 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -1289,57 +1340,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -1619,6 +1619,57 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -1751,57 +1802,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -1940,6 +1940,57 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "API key missing, invalid, or expired.",
                         "content": {
@@ -2069,57 +2120,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -2267,28 +2267,25 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
+                        "description": "Too many requests",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
                                         "code": {
                                             "type": "string",
                                             "enum": [
                                                 "rate_limited"
                                             ]
-                                        },
-                                        "message": {
-                                            "type": "string"
                                         }
                                     },
                                     "required": [
-                                        "code",
                                         "message"
                                     ]
                                 }
@@ -2320,6 +2317,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -2442,6 +2442,57 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -2585,57 +2636,6 @@
                                 }
                             }
                         }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
                     }
                 }
             },
@@ -2705,6 +2705,57 @@
                             },
                             "Idempotency-Replayed": {
                                 "description": "Present (true) when this response was replayed from an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -2843,57 +2894,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -3039,6 +3039,12 @@
                                                 "flights",
                                                 "gates",
                                                 "checked_at"
+                                            ]
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "service_unavailable"
                                             ]
                                         }
                                     },
@@ -3187,6 +3193,57 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "API key missing, invalid, or expired.",
                         "content": {
@@ -3271,57 +3328,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -3500,6 +3506,57 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "API key missing, invalid, or expired.",
                         "content": {
@@ -3629,57 +3686,6 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The rate limit for this endpoint was exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "string",
-                                            "enum": [
-                                                "rate_limited"
-                                            ]
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "code",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        },
-                        "headers": {
-                            "X-Request-Id": {
-                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Limit": {
-                                "description": "The rate limit that applies to this credential.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "X-RateLimit-Remaining": {
-                                "description": "Requests remaining in the current window.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            },
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
