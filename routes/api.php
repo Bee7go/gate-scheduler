@@ -18,7 +18,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/register', [RegistrationController::class, 'store']);
     });
 
-    Route::middleware('auth.bearer')->group(function () {
+    Route::middleware(['auth.bearer', 'throttle:bearer'])->group(function () {
         Route::get('/api-keys', [ApiKeyController::class, 'index']);
         Route::post('/api-keys', [ApiKeyController::class, 'store'])->middleware('idempotency');
         Route::delete('/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->whereNumber('apiKey');

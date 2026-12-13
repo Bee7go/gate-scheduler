@@ -28,6 +28,13 @@ class EnforceIdempotency
      */
     public const RETENTION_HOURS = 24;
 
+    /**
+     * Age at which a reservation with no recorded response is considered
+     * abandoned (holder killed mid-request) and released. Comfortably longer
+     * than any request on an idempotent endpoint can run.
+     */
+    public const ABANDONED_AFTER_SECONDS = 60;
+
     public function handle(Request $request, Closure $next): Response
     {
         $key = $request->header('Idempotency-Key');
@@ -90,12 +97,25 @@ class EnforceIdempotency
             return $this->handle($request, $next);
         }
 
+        // A reservation with no response that is older than any request can
+        // run was abandoned by a hard-killed process: nothing will ever
+        // record its outcome. Release the key so retries work again.
+        if ($recorded->response_status === null && $recorded->created_at->lte(now()->subSeconds(self::ABANDONED_AFTER_SECONDS))) {
+            $recorded->delete();
+
+            return $this->handle($request, $next);
+        }
+
         if ($recorded->request_hash !== $requestHash) {
             return ApiErrorCode::IdempotencyConflict->response('This Idempotency-Key was already used with a different request.', 409);
         }
 
         if ($recorded->response_status === null) {
-            return ApiErrorCode::IdempotencyInProgress->response('A request with this Idempotency-Key is still in progress. Retry shortly.', 409);
+            $age = (int) abs(now()->diffInSeconds($recorded->created_at));
+
+            return ApiErrorCode::IdempotencyInProgress
+                ->response('A request with this Idempotency-Key is still in progress. Retry shortly.', 409)
+                ->header('Retry-After', (string) max(1, self::ABANDONED_AFTER_SECONDS - $age));
         }
 
         return response(Crypt::decryptString($recorded->response_body), $recorded->response_status)

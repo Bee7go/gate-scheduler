@@ -92,6 +92,21 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($perMinute)->by('api-key:'.$apiKey->id);
         });
 
+        // Per-user limit for the key-management endpoints; runs after
+        // auth.bearer, which resolves the user.
+        RateLimiter::for('bearer', function ($request) {
+            $user = $request->user();
+
+            if ($user === null) {
+                // Fail closed, like the api-key limiter above.
+                Log::error('throttle:bearer used on a route without auth.bearer', ['path' => $request->path()]);
+
+                return Limit::perMinute(0);
+            }
+
+            return Limit::perMinute((int) config('services.auth.bearer_rate_limit_per_minute'))->by('bearer:'.$user->id);
+        });
+
         $this->configureApiDocs();
     }
 
@@ -172,7 +187,7 @@ class AppServiceProvider extends ServiceProvider
                     $operation->addParameters([
                         Parameter::make('Idempotency-Key', 'header')
                             ->setSchema(Schema::fromType(new StringType))
-                            ->description('Optional, 1-255 characters (letters, digits, dashes, underscores; malformed values are rejected with 422). Retrying with the same key within 24 hours replays the recorded response instead of repeating the action. Reusing a key with a different request returns 409.'),
+                            ->description('Optional, 1-255 characters (letters, digits, dashes, underscores; malformed values are rejected with 422). Retrying with the same key within 24 hours replays the recorded response instead of repeating the action. Reusing a key with a different request returns 409; so does retrying while the first attempt is in progress (with Retry-After). An attempt abandoned mid-request releases the key after 60 seconds; its outcome is unknown, so verify before retrying a create.'),
                     ]);
                     $this->addMessageResponse($operation, 409, 'Idempotency conflict', 'The Idempotency-Key was already used with a different request (`idempotency_conflict`), or the original request is still in progress (`idempotency_in_progress`).', ApiErrorCode::IdempotencyConflict, ApiErrorCode::IdempotencyInProgress);
                 }
@@ -196,6 +211,10 @@ class AppServiceProvider extends ServiceProvider
 
                     if ($middleware->contains('idempotency') && $response->code >= 200 && $response->code < 300) {
                         $response->addHeader('Idempotency-Replayed', $this->header('Present (true) when this response was replayed from an earlier request with the same Idempotency-Key.'));
+                    }
+
+                    if ($middleware->contains('idempotency') && $response->code == 409) {
+                        $response->addHeader('Retry-After', $this->header('Present when the original request is still in progress: seconds until an abandoned attempt would release the key.'));
                     }
                 }
             });

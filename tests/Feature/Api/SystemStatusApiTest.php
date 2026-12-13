@@ -19,7 +19,7 @@ class SystemStatusApiTest extends TestCase
         parent::setUp();
 
         config(['services.opensky.airport_icao' => 'EHAM']);
-        ApiKey::create(['name' => 'Test Client', 'key' => hash('sha256', $this->plainKey)]);
+        ApiKey::create(['name' => 'Test Client', 'key' => hash('sha256', $this->plainKey), 'scopes' => ['read']]);
     }
 
     public function test_requires_api_key(): void

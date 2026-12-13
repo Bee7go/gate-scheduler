@@ -78,7 +78,7 @@ class ErrorCodeTest extends TestCase
 
     public function test_exceeding_the_rate_limit_carries_rate_limited(): void
     {
-        ApiKey::create(['name' => 'limited', 'key' => hash('sha256', 'limited-key'), 'rate_limit_per_minute' => 1]);
+        ApiKey::create(['name' => 'limited', 'key' => hash('sha256', 'limited-key'), 'scopes' => ['read'], 'rate_limit_per_minute' => 1]);
 
         $this->getJson('/api/v1/gates/status', ['X-Api-Key' => 'limited-key'])->assertOk();
 

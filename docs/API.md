@@ -53,8 +53,10 @@ Both are shown only once when created — store them safely.
 
 ### Scopes
 
-An API key may be restricted to scopes at creation (`POST /api-keys` with
-`"scopes": ["read"]`). A key created without scopes is unrestricted.
+Every API key declares its scopes at creation (`POST /api-keys` with
+`"scopes": ["read"]`) — the field is required, so a key's access is always an
+explicit choice. Keys issued before scopes existed were migrated with all
+three scopes, keeping their access unchanged.
 
 | Scope | Grants |
 |-------|--------|
@@ -72,7 +74,9 @@ default (`API_KEY_RATE_LIMIT_PER_MINUTE`), or the key's own
 `rate_limit_per_minute` when set by the operator (there is deliberately no
 API for a client to change its own limit). Responses carry `X-RateLimit-Limit`
 and `X-RateLimit-Remaining`; exceeding the limit returns `429` with a
-`Retry-After` header. The authentication endpoints are limited by IP
+`Retry-After` header. The key-management endpoints (`/api-keys`) are limited
+**per user** — 30 requests/minute by default
+(`BEARER_RATE_LIMIT_PER_MINUTE`). The authentication endpoints are limited by IP
 (10/minute) and `POST /system/sync-now` additionally to 1 request per
 2 minutes per key.
 
@@ -84,11 +88,14 @@ underscores). Retrying the same request with the same key within 24 hours
 replays the original response — marked with an `Idempotency-Replayed: true`
 header — instead of repeating the action. Reusing a key with a *different*
 request returns `409`, as does retrying while the first attempt is still in
-progress. A malformed header value is rejected with `422`. Definitive
-responses (including `4xx`) are recorded and replayed; `5xx` responses are
-not, so a genuine server error can be retried. Keys are scoped per
-credential, and recorded responses are encrypted at rest and pruned after
-the 24-hour window.
+progress (that `409` carries a `Retry-After` header). A malformed header
+value is rejected with `422`. Definitive responses (including `4xx`) are
+recorded and replayed; `5xx` responses are not, so a genuine server error can
+be retried. An attempt whose process died mid-request releases the key after
+60 seconds — note that the outcome of such an abandoned attempt is unknown,
+so check whether the resource exists before retrying a create. Keys are
+scoped per credential, and recorded responses are encrypted at rest and
+pruned after the 24-hour window.
 
 ### Request IDs
 
@@ -212,6 +219,8 @@ or disappear within `v1`.
 
 Create a new account. No authentication needed. Rate limited to **10 requests per minute** per IP.
 
+Operators can disable self-registration (`REGISTRATION_ENABLED=false`, recommended in production); the endpoint then returns `404`, and accounts are created with `php artisan app:create-user` instead.
+
 #### Request Body
 
 | Field | Type | Required | Rules |
@@ -311,7 +320,7 @@ Generate an API key (valid for 1 year). Requires a **Bearer token**.
 |-------|------|----------|-------|
 | `name` | string | yes | Max 255 characters |
 | `description` | string | no | Max 255 characters |
-| `scopes` | string[] | no | Any of `read`, `write`, `sync`; omit for an unrestricted key |
+| `scopes` | string[] | yes | At least one of `read`, `write`, `sync` |
 
 Supports the optional [`Idempotency-Key` header](#idempotency).
 

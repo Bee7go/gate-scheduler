@@ -32,6 +32,36 @@ class RegisterApiTest extends TestCase
         $this->assertTrue(Hash::check('Password123', User::firstOrFail()->password));
     }
 
+    public function test_registration_can_be_disabled_by_the_operator(): void
+    {
+        config(['services.auth.registration_enabled' => false]);
+
+        $this->postJson('/api/v1/register', [
+            'name' => 'Jane Doe',
+            'email' => 'jane@example.com',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])
+            ->assertStatus(404)
+            ->assertJson(['code' => 'not_found']);
+
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_the_operator_command_creates_an_account_with_a_generated_password(): void
+    {
+        $this->artisan('app:create-user', ['name' => 'Ops User', 'email' => 'OPS@example.com'])
+            ->assertSuccessful();
+
+        $user = User::firstOrFail();
+        $this->assertSame('ops@example.com', $user->email);
+        $this->assertStringStartsWith('$argon2id$', $user->password);
+
+        // Duplicate emails are refused.
+        $this->artisan('app:create-user', ['name' => 'Again', 'email' => 'ops@example.com'])
+            ->assertFailed();
+    }
+
     public function test_registration_requires_expected_fields(): void
     {
         $this->postJson('/api/v1/register', [])

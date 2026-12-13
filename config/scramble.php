@@ -65,7 +65,7 @@ REST API for automated airport gate allocation, fed by live OpenSky flight data.
 
 **Trying the API from this page:**
 
-1. `POST /register` — create an account (no auth required).
+1. `POST /register` — create an account (no auth required; operators may disable this in production, in which case ask them for an account).
 2. `POST /login` — exchange the credentials for a Bearer token (valid 1 hour).
 3. `POST /api-keys` — create an API key using `Authorization: Bearer <token>`. The key is shown once.
 4. Call any data endpoint with the `X-Api-Key: <key>` header.

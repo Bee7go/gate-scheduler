@@ -29,11 +29,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(prepend: [AssignRequestId::class]);
 
-        // The framework sorts throttling high in the pipeline; our key auth
-        // must run before it so the per-key limiter can see the resolved key.
+        // The framework sorts throttling high in the pipeline; our auth
+        // must run before it so the per-credential limiters can see the
+        // resolved key or user.
         $middleware->prependToPriorityList(
             before: ThrottleRequests::class,
             prepend: AuthenticateApiKey::class,
+        );
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: AuthenticateBearerToken::class,
         );
 
         $middleware->alias([

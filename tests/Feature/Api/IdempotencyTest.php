@@ -22,7 +22,7 @@ class IdempotencyTest extends TestCase
     {
         parent::setUp();
 
-        ApiKey::create(['name' => 'Test Client', 'key' => hash('sha256', $this->plainKey)]);
+        ApiKey::create(['name' => 'Test Client', 'key' => hash('sha256', $this->plainKey), 'scopes' => ['read', 'write']]);
         $gate = Gate::create(['code' => 'A1']);
 
         $this->payload = [
@@ -117,9 +117,26 @@ class IdempotencyTest extends TestCase
             ->assertJson([
                 'code' => 'idempotency_in_progress',
                 'message' => 'A request with this Idempotency-Key is still in progress. Retry shortly.',
-            ]);
+            ])
+            ->assertHeader('Retry-After');
 
         $this->assertSame(0, GateUnavailability::count());
+    }
+
+    public function test_a_reservation_abandoned_by_a_dead_process_is_released(): void
+    {
+        // A holder killed hard never records a response; its reservation must
+        // not lock the key for the full 24-hour retention window.
+        IdempotencyKey::create([
+            'credential' => 'api-key:'.ApiKey::first()->id,
+            'idempotency_key' => 'abandoned',
+            'request_hash' => 'irrelevant',
+        ])->forceFill(['created_at' => now()->subSeconds(61)])->save();
+
+        $this->postUnavailability($this->payload, ['Idempotency-Key' => 'abandoned'])
+            ->assertStatus(201);
+
+        $this->assertSame(1, GateUnavailability::count());
     }
 
     public function test_recorded_responses_are_encrypted_at_rest(): void
@@ -147,7 +164,7 @@ class IdempotencyTest extends TestCase
             'password' => 'Password123',
         ])->json('data.access_token');
 
-        $first = $this->postJson('/api/v1/api-keys', ['name' => 'replayable'], [
+        $first = $this->postJson('/api/v1/api-keys', ['name' => 'replayable', 'scopes' => ['read']], [
             'Authorization' => 'Bearer '.$token,
             'Idempotency-Key' => 'key-create-1',
         ]);
@@ -158,7 +175,7 @@ class IdempotencyTest extends TestCase
         $this->assertStringNotContainsString($plainKey, IdempotencyKey::first()->response_body);
 
         // A retry replays the identical response, including the plain key.
-        $replay = $this->postJson('/api/v1/api-keys', ['name' => 'replayable'], [
+        $replay = $this->postJson('/api/v1/api-keys', ['name' => 'replayable', 'scopes' => ['read']], [
             'Authorization' => 'Bearer '.$token,
             'Idempotency-Key' => 'key-create-1',
         ]);
@@ -189,7 +206,7 @@ class IdempotencyTest extends TestCase
 
     public function test_keys_are_scoped_per_credential(): void
     {
-        ApiKey::create(['name' => 'Other Client', 'key' => hash('sha256', 'other-key')]);
+        ApiKey::create(['name' => 'Other Client', 'key' => hash('sha256', 'other-key'), 'scopes' => ['write']]);
 
         $this->postUnavailability($this->payload, ['Idempotency-Key' => 'shared-value'])->assertStatus(201);
 

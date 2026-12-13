@@ -3,7 +3,7 @@
     "info": {
         "title": "Airport Gate Scheduler API",
         "version": "1.1.0",
-        "description": "REST API for automated airport gate allocation, fed by live OpenSky flight data.\n\n**Trying the API from this page:**\n\n1. `POST /register` \u2014 create an account (no auth required).\n2. `POST /login` \u2014 exchange the credentials for a Bearer token (valid 1 hour).\n3. `POST /api-keys` \u2014 create an API key using `Authorization: Bearer <token>`. The key is shown once.\n4. Call any data endpoint with the `X-Api-Key: <key>` header.\n\nErrors use a consistent shape: `{\"message\": \"...\"}`, plus an `errors` object on `422` validation failures.\nSee the [versioning policy](https://github.com/Bee7go/gate-scheduler/blob/master/docs/API.md#versioning) for what `v1` guarantees.",
+        "description": "REST API for automated airport gate allocation, fed by live OpenSky flight data.\n\n**Trying the API from this page:**\n\n1. `POST /register` \u2014 create an account (no auth required; operators may disable this in production, in which case ask them for an account).\n2. `POST /login` \u2014 exchange the credentials for a Bearer token (valid 1 hour).\n3. `POST /api-keys` \u2014 create an API key using `Authorization: Bearer <token>`. The key is shown once.\n4. Call any data endpoint with the `X-Api-Key: <key>` header.\n\nErrors use a consistent shape: `{\"message\": \"...\"}`, plus an `errors` object on `422` validation failures.\nSee the [versioning policy](https://github.com/Bee7go/gate-scheduler/blob/master/docs/API.md#versioning) for what `v1` guarantees.",
         "license": {
             "name": "MIT",
             "identifier": "MIT"
@@ -101,6 +101,50 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "const": "not_found"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Registration is disabled on this server."
+                                        }
+                                    },
+                                    "required": [
+                                        "code",
+                                        "message"
                                     ]
                                 }
                             }
@@ -262,6 +306,69 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -298,6 +405,18 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -331,6 +450,18 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         }
                     }
@@ -352,7 +483,7 @@
                     {
                         "name": "Idempotency-Key",
                         "in": "header",
-                        "description": "Optional, 1-255 characters (letters, digits, dashes, underscores; malformed values are rejected with 422). Retrying with the same key within 24 hours replays the recorded response instead of repeating the action. Reusing a key with a different request returns 409.",
+                        "description": "Optional, 1-255 characters (letters, digits, dashes, underscores; malformed values are rejected with 422). Retrying with the same key within 24 hours replays the recorded response instead of repeating the action. Reusing a key with a different request returns 409; so does retrying while the first attempt is in progress (with Retry-After). An attempt abandoned mid-request releases the key after 60 seconds; its outcome is unknown, so verify before retrying a create.",
                         "schema": {
                             "type": "string"
                         }
@@ -436,8 +567,71 @@
                                     "type": "string"
                                 }
                             },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
                             "Idempotency-Replayed": {
                                 "description": "Present (true) when this response was replayed from an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -477,6 +671,18 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -507,6 +713,18 @@
                         "headers": {
                             "X-Request-Id": {
                                 "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -541,6 +759,24 @@
                         "headers": {
                             "X-Request-Id": {
                                 "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Present when the original request is still in progress: seconds until an abandoned attempt would release the key.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -582,6 +818,18 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -611,6 +859,69 @@
                         "headers": {
                             "X-Request-Id": {
                                 "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -647,6 +958,18 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -677,6 +1000,18 @@
                         "headers": {
                             "X-Request-Id": {
                                 "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -2650,7 +2985,7 @@
                     {
                         "name": "Idempotency-Key",
                         "in": "header",
-                        "description": "Optional, 1-255 characters (letters, digits, dashes, underscores; malformed values are rejected with 422). Retrying with the same key within 24 hours replays the recorded response instead of repeating the action. Reusing a key with a different request returns 409.",
+                        "description": "Optional, 1-255 characters (letters, digits, dashes, underscores; malformed values are rejected with 422). Retrying with the same key within 24 hours replays the recorded response instead of repeating the action. Reusing a key with a different request returns 409; so does retrying while the first attempt is in progress (with Retry-After). An attempt abandoned mid-request releases the key after 60 seconds; its outcome is unknown, so verify before retrying a create.",
                         "schema": {
                             "type": "string"
                         }
@@ -2940,6 +3275,12 @@
                             },
                             "X-RateLimit-Remaining": {
                                 "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Present when the original request is still in progress: seconds until an abandoned attempt would release the key.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -3789,7 +4130,7 @@
                     },
                     "scopes": {
                         "type": "array",
-                        "description": "Scopes to restrict the key to. Omit for an unrestricted key.\n`read` covers the GET data endpoints, `write` creating gate\nunavailabilities, `sync` triggering flight syncs.",
+                        "description": "The scopes this key is limited to \u2014 required, so every key's\naccess is an explicit choice. `read` covers the GET data\nendpoints, `write` creating gate unavailabilities, `sync`\ntriggering flight syncs.",
                         "examples": [
                             [
                                 "read",
@@ -3808,7 +4149,8 @@
                     }
                 },
                 "required": [
-                    "name"
+                    "name",
+                    "scopes"
                 ],
                 "title": "CreateApiKeyRequest"
             },

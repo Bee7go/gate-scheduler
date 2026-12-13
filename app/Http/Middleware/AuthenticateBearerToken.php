@@ -35,7 +35,11 @@ class AuthenticateBearerToken
             return ApiErrorCode::AuthenticationFailed->response('Invalid or expired bearer token.', 401);
         }
 
-        $accessToken->update(['last_used_at' => now()]);
+        // Minute resolution, like the api-key middleware: skipping redundant
+        // writes keeps a request burst from hammering this row.
+        if ($accessToken->last_used_at === null || $accessToken->last_used_at->lt(now()->subMinute())) {
+            $accessToken->update(['last_used_at' => now()]);
+        }
 
         $request->setUserResolver(static fn () => $accessToken->user);
         Auth::setUser($accessToken->user);

@@ -24,6 +24,7 @@ class HealthApiTest extends TestCase
         parent::setUp();
 
         ApiKey::create([
+            'scopes' => ['read', 'write', 'sync'],
             'name' => 'Test Client',
             'key' => hash('sha256', $this->plainKey),
         ]);

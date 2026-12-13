@@ -36,13 +36,14 @@ class CreateApiKeyRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:255'],
             /**
-             * Scopes to restrict the key to. Omit for an unrestricted key.
-             * `read` covers the GET data endpoints, `write` creating gate
-             * unavailabilities, `sync` triggering flight syncs.
+             * The scopes this key is limited to — required, so every key's
+             * access is an explicit choice. `read` covers the GET data
+             * endpoints, `write` creating gate unavailabilities, `sync`
+             * triggering flight syncs.
              *
              * @example ["read", "write"]
              */
-            'scopes' => ['sometimes', 'array', 'min:1'],
+            'scopes' => ['required', 'array', 'min:1'],
             'scopes.*' => ['string', Rule::in(ApiKey::SCOPES)],
         ];
     }

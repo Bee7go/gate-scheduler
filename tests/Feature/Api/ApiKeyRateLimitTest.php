@@ -13,6 +13,7 @@ class ApiKeyRateLimitTest extends TestCase
     private function createKey(string $plain, ?int $perMinute): void
     {
         ApiKey::create([
+            'scopes' => ['read', 'write', 'sync'],
             'name' => 'limited key',
             'key' => hash('sha256', $plain),
             'rate_limit_per_minute' => $perMinute,

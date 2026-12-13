@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\ApiErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\RegisterUserRequest;
 use App\Models\User;
@@ -19,6 +20,15 @@ class RegistrationController extends Controller
      */
     public function store(RegisterUserRequest $request): JsonResponse
     {
+        if (! config('services.auth.registration_enabled')) {
+            // The endpoint is withdrawn on this server (REGISTRATION_ENABLED);
+            // operators create accounts with `php artisan app:create-user`.
+            return response()->json([
+                'code' => ApiErrorCode::NotFound->value,
+                'message' => 'Registration is disabled on this server.',
+            ], 404);
+        }
+
         $validated = $request->validated();
 
         $user = User::create([

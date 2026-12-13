@@ -59,7 +59,7 @@ class ApiKeyController extends Controller
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'key' => hash('sha256', $plainTextApiKey),
-            'scopes' => $validated['scopes'] ?? null,
+            'scopes' => $validated['scopes'],
             'expires_at' => $expiresAt,
         ]);
 

@@ -11,8 +11,8 @@ class ApiKey extends Model
     use HasFactory;
 
     /**
-     * Every scope an API key can carry. A key with `scopes = null` is
-     * unrestricted (keys issued before scopes existed keep working).
+     * Every scope an API key can carry. Scopes are required at creation;
+     * keys issued before scopes existed were backfilled with all three.
      */
     public const SCOPES = ['read', 'write', 'sync'];
 
@@ -28,7 +28,9 @@ class ApiKey extends Model
 
     public function allows(string $scope): bool
     {
-        return $this->scopes === null || in_array($scope, $this->scopes, true);
+        // A null here can only be a row written outside the API (the request
+        // rules and the backfill migration forbid it); fail closed.
+        return in_array($scope, $this->scopes ?? [], true);
     }
 
     public function user(): BelongsTo

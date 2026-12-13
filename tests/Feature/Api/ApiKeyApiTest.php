@@ -33,6 +33,7 @@ class ApiKeyApiTest extends TestCase
     {
         $plainTextApiKey = 'test-api-key-'.$name;
         $apiKey = ApiKey::create([
+            'scopes' => ['read', 'write', 'sync'],
             'user_id' => $user->id,
             'name' => $name,
             'key' => hash('sha256', $plainTextApiKey),
@@ -64,6 +65,7 @@ class ApiKeyApiTest extends TestCase
         $response = $this->postJson('/api/v1/api-keys', [
             'name' => 'app basic key',
             'description' => 'My Airport Labs Key',
+            'scopes' => ['read', 'write'],
         ], [
             'Authorization' => 'Bearer '.$bearerToken,
         ]);
@@ -142,6 +144,7 @@ class ApiKeyApiTest extends TestCase
 
         $response = $this->postJson('/api/v1/api-keys', [
             'name' => 'app basic key',
+            'scopes' => ['read'],
         ], [
             'Authorization' => 'Bearer '.$bearerToken,
         ]);
@@ -266,6 +269,7 @@ class ApiKeyApiTest extends TestCase
         $user = $this->createUser();
         $plainTextApiKey = 'expired-api-key';
         ApiKey::create([
+            'scopes' => ['read', 'write', 'sync'],
             'user_id' => $user->id,
             'name' => 'expired key',
             'key' => hash('sha256', $plainTextApiKey),

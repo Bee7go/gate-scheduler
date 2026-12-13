@@ -8,7 +8,24 @@ See the [versioning policy](docs/API.md#versioning) for what a version promises 
 
 ## [Unreleased]
 
+### Breaking
+
+- `scopes` is now **required** when creating an API key, so every key's
+  access is an explicit choice. Existing keys with no scopes were migrated
+  with all three scopes — their access is unchanged. Under the versioning
+  policy, tightening validation is a breaking change; it is made knowingly
+  while the API has no external consumers.
+- The key-management endpoints (`/api-keys`) are now rate limited per user
+  (default 30 requests/minute, `BEARER_RATE_LIMIT_PER_MINUTE`).
+
 ### Added
+
+- Self-registration can be disabled (`REGISTRATION_ENABLED=false`,
+  recommended in production); accounts are then created with
+  `php artisan app:create-user`.
+- An idempotency reservation abandoned by a hard-killed process releases
+  after 60 seconds instead of locking the key for the full 24-hour window,
+  and the in-progress `409` carries a `Retry-After` header.
 
 - A data-retention policy, enforced: sync-run history is pruned after 90 days
   (`SYNC_RUN_RETENTION_DAYS`) and expired bearer tokens 7 days after expiry

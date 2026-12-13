@@ -63,6 +63,11 @@ return [
         'key_rate_limit_per_minute' => env('API_KEY_RATE_LIMIT_PER_MINUTE', 60),
         // Days an EXPIRED bearer token stays visible before it is pruned.
         'token_prune_after_days' => env('AUTH_TOKEN_PRUNE_AFTER_DAYS', 7),
+        // Requests/minute per user on the key-management endpoints.
+        'bearer_rate_limit_per_minute' => env('BEARER_RATE_LIMIT_PER_MINUTE', 30),
+        // Open self-registration. Keep it on for local/sandbox use; turn it
+        // off in production and create accounts with `php artisan app:create-user`.
+        'registration_enabled' => env('REGISTRATION_ENABLED', true),
     ],
 
     'sync' => [

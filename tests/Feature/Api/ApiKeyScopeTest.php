@@ -20,18 +20,24 @@ class ApiKeyScopeTest extends TestCase
         ]);
     }
 
-    public function test_a_key_without_scopes_is_unrestricted(): void
+    public function test_key_creation_requires_scopes(): void
     {
-        $this->createKey(null, 'legacy-key');
-        Gate::create(['code' => 'A1']);
+        $token = $this->registerAndLogin();
 
-        $this->getJson('/api/v1/allocations', ['X-Api-Key' => 'legacy-key'])->assertStatus(200);
+        $this->postJson('/api/v1/api-keys', ['name' => 'no scopes'], ['Authorization' => 'Bearer '.$token])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['scopes']);
+    }
 
-        $this->postJson('/api/v1/gates/unavailabilities', [
-            'gate_id' => Gate::first()->id,
-            'start_at' => now()->addHour()->toISOString(),
-            'end_at' => now()->addHours(2)->toISOString(),
-        ], ['X-Api-Key' => 'legacy-key'])->assertStatus(201);
+    public function test_a_key_with_null_scopes_fails_closed(): void
+    {
+        // Such a row can only be written outside the API (the request rules
+        // and the backfill migration forbid it); it must grant nothing.
+        $this->createKey(null, 'null-key');
+
+        $this->getJson('/api/v1/allocations', ['X-Api-Key' => 'null-key'])
+            ->assertStatus(403)
+            ->assertJson(['code' => 'insufficient_scope']);
     }
 
     public function test_a_read_key_can_read_but_not_write(): void

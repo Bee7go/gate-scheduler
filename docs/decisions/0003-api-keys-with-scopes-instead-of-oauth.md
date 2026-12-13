@@ -22,8 +22,11 @@ in an `X-Api-Key` header: stored as SHA-256 hashes, carrying optional
 **scopes** (`read`, `write`, `sync`) enforced per route by middleware, a
 per-key rate limit, and an expiry — keys issued through the management API
 always expire after one year; the column is nullable only so keys issued
-before expiry existed keep working. A key with no scopes is unrestricted, so
-keys issued before scopes existed kept working too.
+before expiry existed keep working. Scopes were initially optional (a key
+with none was unrestricted, so pre-scope keys kept working); since the next
+release after 1.1.0 they are required at creation, and the pre-scope keys
+were migrated with all three scopes so their access did not change — a
+breaking tightening made deliberately before the first external consumer.
 
 ## Alternatives considered
 
