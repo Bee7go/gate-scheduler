@@ -24,7 +24,9 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          # The lowest PHP composer.json supports: a lock file or dependency
+          # that breaks the floor must fail here, not on a contributor's machine.
+          php-version: '8.3'
           coverage: none
           tools: composer:v2
 
