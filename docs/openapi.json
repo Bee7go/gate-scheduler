@@ -2183,6 +2183,9 @@
                                                         "unassigned": {
                                                             "type": "integer"
                                                         },
+                                                        "skipped_stale": {
+                                                            "type": "integer"
+                                                        },
                                                         "errors": {
                                                             "type": "array",
                                                             "items": {
@@ -2194,14 +2197,26 @@
                                                         "processed",
                                                         "assigned",
                                                         "unassigned",
+                                                        "skipped_stale",
                                                         "errors"
+                                                    ]
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "failure_reason": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
                                                     ]
                                                 }
                                             },
                                             "required": [
                                                 "arrivals_fetched",
                                                 "departures_fetched",
-                                                "allocation"
+                                                "allocation",
+                                                "status",
+                                                "failure_reason"
                                             ]
                                         }
                                     },
@@ -2976,7 +2991,7 @@
             },
             "post": {
                 "operationId": "gateUnavailability.store",
-                "description": "Marks a gate unavailable for a period (maintenance, cleaning, repairs).\nThe gate is skipped by the allocator while the window is active.",
+                "description": "Marks a gate unavailable for a period (maintenance, cleaning, repairs).\nThe gate is skipped by the allocator while the window is active.\nA window is identified by its gate and interval: repeating the same\nrequest returns the existing window instead of booking it twice.",
                 "summary": "Create a gate unavailability",
                 "tags": [
                     "Gates"
@@ -3281,6 +3296,281 @@
                             },
                             "Retry-After": {
                                 "description": "Present when the original request is still in progress: seconds until an abandoned attempt would release the key.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/gates/unavailabilities/{unavailability}": {
+            "delete": {
+                "operationId": "gateUnavailability.destroy",
+                "description": "Removes a maintenance or blocking window, for example when the work is\ncancelled or was booked by mistake. The gate becomes allocatable again\nfor that period. Deleting is permanent; repeating the request returns 404.",
+                "summary": "Delete a gate unavailability",
+                "tags": [
+                    "Gates"
+                ],
+                "parameters": [
+                    {
+                        "name": "unavailability",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content",
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "const": "not_found"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Gate unavailability not found."
+                                        }
+                                    },
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "rate_limited"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "API key missing, invalid, or expired.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "authentication_failed"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The credential store is unreachable; authentication fails closed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "service_unavailable"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The API key does not carry the `write` scope this endpoint requires.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "insufficient_scope"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Request-Id": {
+                                "description": "Unique id for this request; also attached to the server logs. Echoes a well-formed client-supplied X-Request-Id.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Limit": {
+                                "description": "The rate limit that applies to this credential.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-RateLimit-Remaining": {
+                                "description": "Requests remaining in the current window.",
                                 "schema": {
                                     "type": "string"
                                 }

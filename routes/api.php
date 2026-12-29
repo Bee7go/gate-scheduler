@@ -36,6 +36,10 @@ Route::prefix('v1')->group(function () {
     Route::post('/gates/unavailabilities', [GateUnavailabilityController::class, 'store'])
         ->middleware(['auth.apikey:write', 'throttle:api-key', 'idempotency']);
 
+    Route::delete('/gates/unavailabilities/{unavailability}', [GateUnavailabilityController::class, 'destroy'])
+        ->whereNumber('unavailability')
+        ->middleware(['auth.apikey:write', 'throttle:api-key']);
+
     Route::post('/system/sync-now', [SyncController::class, 'store'])
         ->middleware(['auth.apikey:sync', 'throttle:sync-now', 'throttle:api-key']);
 });

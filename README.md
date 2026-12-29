@@ -6,7 +6,7 @@
 
 It pulls arrivals and departures from the OpenSky Network, assigns each flight to an available gate using configurable strategies, and exposes a documented, versioned API for allocations, gate status, maintenance windows, and operational statistics.
 
-**[API documentation](docs/API.md)** · **[OpenAPI spec](docs/openapi.json)** · **[Versioning policy](docs/API.md#versioning)** · **[Changelog](CHANGELOG.md)** · **[Deployment guide](docs/DEPLOYMENT.md)**
+**[API documentation](docs/API.md)** · **[OpenAPI spec](docs/openapi.json)** · **[MCP server](docs/MCP.md)** · **[Versioning policy](docs/API.md#versioning)** · **[Changelog](CHANGELOG.md)** · **[Deployment guide](docs/DEPLOYMENT.md)**
 
 ---
 
@@ -25,6 +25,8 @@ The interesting part of this project is not the gate allocation — it is the re
 **Keys a partner can be given.** Every API key declares its scopes (`read`, `write`, `sync`) at creation and carries a per-key rate limit — data-endpoint responses state `X-RateLimit-Limit`/`-Remaining`, and a 429 says when to retry. Creation endpoints honor an `Idempotency-Key` header (recorded responses encrypted at rest), so a client can retry safely. Every response carries an `X-Request-Id` that is traceable in the logs.
 
 **A machine-readable contract.** An [OpenAPI 3.1 document](docs/openapi.json) is generated from the actual controllers and validation rules — not maintained by hand — and served as interactive, try-it-enabled documentation at `/docs/api`. A CI job regenerates the spec on every push and fails if the committed copy has drifted from the code.
+
+**Agents are partners too.** An [MCP server](docs/MCP.md) at `/mcp` exposes the API to AI agents behind the same scoped keys and rate limits — a key's scopes decide which tools an agent can even see, and tool errors reuse the stable error-code catalog.
 
 **Secrets are hashes.** Passwords are hashed with Argon2id (pre-existing bcrypt hashes upgrade transparently at login); Bearer tokens and API keys are stored as SHA-256 hashes and shown exactly once at creation. Authentication endpoints are rate limited by client IP, read from the fronting proxy's `X-Forwarded-For` header — and in the production topology the app port is reachable only through that proxy, so the header cannot be spoofed from outside.
 

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\ApiErrorCode;
+use App\Mcp\Tools\ScopedTool;
 use App\Models\ApiKey;
 use App\Services\GateAllocation\Strategies\GateSelectionStrategyFactory;
 use App\Services\GateAllocation\Strategies\GateSelectionStrategyInterface;
@@ -20,6 +21,8 @@ use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -53,6 +56,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The stdio MCP transport is the operator's own shell: tools skip the
+        // scope checks there. The flag is bound only for these two commands —
+        // never from PHP_SAPI, which would also match Octane and queue
+        // workers, where a missing key must keep failing closed.
+        Event::listen(CommandStarting::class, function (CommandStarting $event) {
+            if (in_array($event->command, ['mcp:start', 'mcp:inspector'], true)) {
+                // Via ScopedTool: PHP forbids reading a trait constant off
+                // the trait itself.
+                $this->app->instance(ScopedTool::LOCAL_TRANSPORT, true);
+            }
+        });
+
         // Runs after auth.apikey, which attaches the key model to the request.
         // Keyed by the key's id, never the plaintext secret: limiter keys are
         // persisted in the cache store.

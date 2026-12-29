@@ -42,10 +42,18 @@ class IdempotencyTest extends TestCase
         );
     }
 
-    public function test_requests_without_the_header_behave_normally(): void
+    public function test_requests_without_the_header_use_the_natural_key(): void
     {
         $this->postUnavailability($this->payload)->assertStatus(201);
+
+        // The window's natural key (gate, start, end) collapses an identical
+        // repeat into the existing row, even without an Idempotency-Key.
         $this->postUnavailability($this->payload)->assertStatus(201);
+        $this->assertSame(1, GateUnavailability::count());
+
+        // A different window is a different resource.
+        $this->postUnavailability(array_merge($this->payload, ['end_at' => '2026-12-01T11:00:00Z']))
+            ->assertStatus(201);
 
         $this->assertSame(2, GateUnavailability::count());
         $this->assertSame(0, IdempotencyKey::count());
@@ -210,11 +218,15 @@ class IdempotencyTest extends TestCase
 
         $this->postUnavailability($this->payload, ['Idempotency-Key' => 'shared-value'])->assertStatus(201);
 
-        // The same idempotency key under a different credential is a fresh request.
-        $this->postJson('/api/v1/gates/unavailabilities', $this->payload, [
+        // The same idempotency key under a different credential is a fresh
+        // request, not a replay (a different window proves it executed).
+        $this->postJson('/api/v1/gates/unavailabilities', array_merge($this->payload, [
+            'end_at' => '2026-12-01T11:00:00Z',
+        ]), [
             'X-Api-Key' => 'other-key',
             'Idempotency-Key' => 'shared-value',
-        ])->assertStatus(201);
+        ])->assertStatus(201)
+            ->assertHeaderMissing('Idempotency-Replayed');
 
         $this->assertSame(2, GateUnavailability::count());
     }

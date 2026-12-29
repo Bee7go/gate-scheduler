@@ -17,9 +17,23 @@ See the [versioning policy](docs/API.md#versioning) for what a version promises 
   while the API has no external consumers.
 - The key-management endpoints (`/api-keys`) are now rate limited per user
   (default 30 requests/minute, `BEARER_RATE_LIMIT_PER_MINUTE`).
+- A gate unavailability is identified by its gate and window: repeating the
+  same `POST /gates/unavailabilities` returns the existing window (still
+  `201`) instead of creating a duplicate, enforced by a unique index that
+  also makes concurrent retries race-safe. Pre-existing exact duplicates are
+  collapsed by the migration.
 
 ### Added
 
+- An MCP server at `/mcp` (streamable HTTP; stdio for local development)
+  exposing the API to AI agents behind the same `X-Api-Key` auth and per-key
+  rate limits. The key's scopes decide which tools are visible, `trigger-sync`
+  keeps the REST endpoint's one-sync-per-two-minutes budget, repeating
+  `create-unavailability` is a no-op, and tool errors reuse the documented
+  error-code vocabulary. See `docs/MCP.md`.
+- `DELETE /gates/unavailabilities/{id}` (scope `write`), and a matching
+  `delete-unavailability` MCP tool, so a cancelled or mistaken maintenance
+  window can be removed and the gate becomes allocatable again.
 - Self-registration can be disabled (`REGISTRATION_ENABLED=false`,
   recommended in production); accounts are then created with
   `php artisan app:create-user`.
@@ -76,6 +90,28 @@ See the [versioning policy](docs/API.md#versioning) for what a version promises 
 
 ### Fixed
 
+- Flight syncs no longer fail for up to 25 minutes of every hour: the OpenSky
+  token is now cached for its own `expires_in` (minus a safety margin) instead
+  of a fixed 55 minutes, and a 401 discards the cached token and retries once
+  with a fresh one.
+- A sync's outcome is no longer hidden from the caller: the sync-now response
+  (REST and MCP) now carries `status` and `failure_reason` alongside the
+  counts, matching what `/system/status` records.
+- A returning aircraft gets a gate again: a flight row is now one *visit*
+  (unique per aircraft, airport, direction, and first-seen time), so an
+  aircraft seen again on a later day becomes a new allocatable flight instead
+  of keeping its original `first_seen_at` forever.
+- The gate allocator no longer starves: flights left unallocated for longer
+  than 24 hours (`GATE_ALLOCATION_MAX_AGE_HOURS`) are skipped instead of
+  permanently filling the oldest-first batch and keeping live flights from
+  ever being considered, and within the batch never-attempted flights now go
+  first with blocked ones retried in rotation (`allocation_attempted_at`), so
+  a backlog under the 100-flight cap cannot crowd out fresh arrivals either.
+  The sync summary reports stale flights as `skipped_stale`,
+  and never-allocated flights are pruned after 7 days
+  (`UNALLOCATED_FLIGHT_RETENTION_DAYS`); allocated flights are kept for
+  statistics. Gate codes also sort naturally everywhere (G2 before G10) —
+  in gate status, free-gate lookups, and the allocation strategies.
 - Sync runs abandoned by a killed worker no longer stay `running` forever:
   the next sync marks them `failed` (`abandoned_run`).
 - Date parameter examples in the OpenAPI document now conform to their declared

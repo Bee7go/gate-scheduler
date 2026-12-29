@@ -61,7 +61,7 @@ three scopes, keeping their access unchanged.
 | Scope | Grants |
 |-------|--------|
 | `read` | All GET data endpoints (allocations, gate status, unavailabilities, statistics, system health/status) |
-| `write` | `POST /gates/unavailabilities` |
+| `write` | `POST /gates/unavailabilities`, `DELETE /gates/unavailabilities/{id}` |
 | `sync` | `POST /system/sync-now` |
 
 A request outside the key's scopes gets `403` with
@@ -141,6 +141,7 @@ UUID.
 | `GET` | `/gates/status` | See which gates are free, occupied, or under maintenance |
 | `GET` | `/gates/unavailabilities` | List gate unavailability windows |
 | `POST` | `/gates/unavailabilities` | Create a new gate unavailability |
+| `DELETE` | `/gates/unavailabilities/{id}` | Delete a gate unavailability |
 | `GET` | `/statistics` | Period-scoped statistics for dashboards |
 
 ### System (API key required)
@@ -591,6 +592,8 @@ curl "https://your-app.test/api/v1/gates/unavailabilities?gate_id=3&from=2026-05
 
 Mark a gate as unavailable for a period of time. Requires an **API key** with the `write` scope. Supports the optional [`Idempotency-Key` header](#idempotency).
 
+A window is identified by its gate and interval (`gate_id`, `start_at`, `end_at`): repeating the same request returns the existing window (still `201`) instead of booking it twice, so retries are safe even without an `Idempotency-Key`.
+
 #### Request Body
 
 | Field | Type | Required | Rules |
@@ -631,6 +634,35 @@ curl -X POST https://your-app.test/api/v1/gates/unavailabilities \
 ```
 
 > The `reason` field is optional — omit it or send `null` if you don't need one.
+
+---
+
+### `DELETE /gates/unavailabilities/{id}`
+
+Delete a gate unavailability window — for example when the maintenance is
+cancelled or the window was booked by mistake. The gate becomes allocatable
+again for that period. Requires an **API key** with the `write` scope.
+
+Deleting is permanent. Repeating the request returns `404` (`not_found`),
+which a retrying client can treat as "already deleted".
+
+#### Example
+
+```bash
+curl -X DELETE https://your-app.test/api/v1/gates/unavailabilities/1 \
+  -H "X-Api-Key: your-api-key"
+```
+
+#### Response (`204 No Content`)
+
+An empty body. An unknown id returns `404`:
+
+```json
+{
+  "code": "not_found",
+  "message": "Gate unavailability not found."
+}
+```
 
 ---
 
@@ -814,13 +846,25 @@ curl -X POST https://your-app.test/api/v1/system/sync-now \
       "processed": 8,
       "assigned": 7,
       "unassigned": 1,
+      "skipped_stale": 0,
       "errors": []
-    }
+    },
+    "status": "completed",
+    "failure_reason": null
   }
 }
 ```
 
+`status` is the run's recorded outcome — `completed`, `degraded` (a fetch fell back to
+cached data), or `failed` (no source answered) — with the cause in `failure_reason`,
+so a sync that fetched nothing never reads as a quiet success.
 `allocation.errors` lists the IDs of flights whose allocation attempt failed unexpectedly.
+Each run considers a bounded batch (100 flights), never-attempted flights first and then
+the least recently attempted — so a backlog of unplaceable flights rotates through the
+batch instead of starving fresh arrivals.
+`allocation.skipped_stale` counts flights left unallocated for longer than the staleness
+cutoff (24h by default): they are no longer considered for a gate and age out of the
+database after `UNALLOCATED_FLIGHT_RETENTION_DAYS`.
 
 #### Response (`409 Conflict`) — sync already in progress
 

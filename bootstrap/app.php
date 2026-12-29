@@ -48,17 +48,22 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Every machine-facing route: the REST API and the MCP transport,
+        // which lives at /mcp rather than under api/*. Both answer with the
+        // same error-code vocabulary.
+        $isApiRequest = fn (Request $request): bool => $request->is('api/*') || $request->is('mcp');
+
         // The API must never answer with a browser redirect: a client that
         // forgets the Accept header still gets JSON errors.
         $exceptions->shouldRenderJsonWhen(
-            fn ($request) => $request->is('api/*') || $request->expectsJson()
+            fn ($request) => $isApiRequest($request) || $request->expectsJson()
         );
 
         // One stable summary for every validation failure; the per-field
         // detail lives in `errors`. Keeps the message independent of which
         // field happened to fail first.
-        $exceptions->render(function (ValidationException $e, Request $request) {
-            if ($request->is('api/*')) {
+        $exceptions->render(function (ValidationException $e, Request $request) use ($isApiRequest) {
+            if ($isApiRequest($request)) {
                 return ApiErrorCode::ValidationFailed->response(
                     'The request failed validation.',
                     $e->status,
@@ -70,22 +75,22 @@ return Application::configure(basePath: dirname(__DIR__))
         // The framework-generated errors carry a code too, with their
         // original message text preserved. The throttle response must keep
         // the exception's headers (Retry-After and the X-RateLimit pair).
-        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
-            if ($request->is('api/*')) {
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) use ($isApiRequest) {
+            if ($isApiRequest($request)) {
                 return ApiErrorCode::RateLimited
                     ->response($e->getMessage() ?: 'Too Many Attempts.', 429)
                     ->withHeaders($e->getHeaders());
             }
         });
 
-        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if ($request->is('api/*')) {
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) use ($isApiRequest) {
+            if ($isApiRequest($request)) {
                 return ApiErrorCode::NotFound->response($e->getMessage() ?: 'The requested resource was not found.', 404);
             }
         });
 
-        $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) {
-            if ($request->is('api/*')) {
+        $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) use ($isApiRequest) {
+            if ($isApiRequest($request)) {
                 return ApiErrorCode::MethodNotAllowed
                     ->response($e->getMessage() ?: 'Method not allowed.', 405)
                     ->withHeaders($e->getHeaders()); // Keeps the Allow header.

@@ -314,4 +314,46 @@ class GateUnavailabilityApiTest extends TestCase
             'end_at' => '2026-05-10T12:00:00Z',
         ])->assertStatus(401);
     }
+
+    // ── DELETE: remove unavailability ────────────────────────────────
+
+    public function test_can_delete_unavailability(): void
+    {
+        $unavailability = GateUnavailability::factory()->create();
+
+        $this->deleteJson("/api/v1/gates/unavailabilities/{$unavailability->id}", [], ['X-Api-Key' => $this->plainKey])
+            ->assertNoContent();
+
+        $this->assertDatabaseMissing('gate_unavailabilities', ['id' => $unavailability->id]);
+    }
+
+    public function test_deleting_a_missing_unavailability_returns_not_found(): void
+    {
+        $this->deleteJson('/api/v1/gates/unavailabilities/9999', [], ['X-Api-Key' => $this->plainKey])
+            ->assertNotFound()
+            ->assertJsonPath('code', 'not_found');
+    }
+
+    public function test_delete_requires_the_write_scope(): void
+    {
+        $readOnlyKey = 'read-only-key-for-delete-test';
+        ApiKey::create([
+            'scopes' => ['read'],
+            'name' => 'Read Only',
+            'key' => hash('sha256', $readOnlyKey),
+        ]);
+
+        $unavailability = GateUnavailability::factory()->create();
+
+        $this->deleteJson("/api/v1/gates/unavailabilities/{$unavailability->id}", [], ['X-Api-Key' => $readOnlyKey])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('gate_unavailabilities', ['id' => $unavailability->id]);
+    }
+
+    public function test_delete_requires_api_key(): void
+    {
+        $this->deleteJson('/api/v1/gates/unavailabilities/1')
+            ->assertStatus(401);
+    }
 }
