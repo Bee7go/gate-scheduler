@@ -32,8 +32,9 @@ class GateStatusService
             $query->where('code', $gateCode);
         }
 
-        return $query->orderBy('code')
-            ->get()
+        return $query->get()
+            ->sortBy('code', SORT_NATURAL)
+            ->values()
             ->map(fn (Gate $gate) => $this->presentGate($gate));
     }
 

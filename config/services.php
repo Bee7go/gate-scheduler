@@ -54,6 +54,9 @@ return [
     'gates' => [
         'occupation_minutes' => env('GATE_OCCUPATION_TIME', 90),
         'allocation_strategy' => env('GATE_ALLOCATION_STRATEGY', 'greedy'),
+        // Flights first seen longer ago than this are skipped by the allocator;
+        // without a cutoff they clog the oldest-first queue and starve live traffic.
+        'allocation_max_age_hours' => env('GATE_ALLOCATION_MAX_AGE_HOURS', 24),
     ],
 
     'auth' => [
@@ -73,6 +76,9 @@ return [
     'sync' => [
         // Days a sync-run record is kept for /system/status history.
         'run_retention_days' => env('SYNC_RUN_RETENTION_DAYS', 90),
+        // Days a flight that never received a gate is kept. Allocated flights
+        // are never pruned: statistics read them for up to 92-day periods.
+        'unallocated_flight_retention_days' => env('UNALLOCATED_FLIGHT_RETENTION_DAYS', 7),
     ],
 
 ];

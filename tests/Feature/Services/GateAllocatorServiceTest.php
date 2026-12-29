@@ -8,6 +8,7 @@ use App\Models\GateAllocation;
 use App\Models\GateUnavailability;
 use App\Services\GateAllocation\GateAllocatorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class GateAllocatorServiceTest extends TestCase
@@ -19,6 +20,10 @@ class GateAllocatorServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The fixtures use fixed 2025-01-10 datetimes; the allocator skips
+        // flights older than the staleness cutoff, so the clock is frozen
+        // the same day to keep them allocatable.
+        Carbon::setTestNow(Carbon::parse('2025-01-10 08:00:00'));
         $this->service = app(GateAllocatorService::class);
     }
 
@@ -207,5 +212,65 @@ class GateAllocatorServiceTest extends TestCase
                 'Gate allocations overlap!'
             );
         }
+    }
+
+    public function test_stale_flights_are_skipped_and_do_not_starve_fresh_ones(): void
+    {
+        Gate::factory()->create();
+
+        // Older than the 24h cutoff: unassignable backlog that used to fill
+        // the oldest-first batch and starve everything behind it.
+        $stale = Flight::factory()->create([
+            'first_seen_at' => now()->subDays(3),
+        ]);
+        $fresh = Flight::factory()->create([
+            'first_seen_at' => now()->subHour(),
+        ]);
+
+        // A batch of 1 proves the ordering: without the cutoff, the stale
+        // flight would consume the whole batch and the fresh one would wait.
+        $stats = $this->service->assignUnallocatedFlights(1);
+
+        $this->assertSame(1, $stats['processed']);
+        $this->assertSame(1, $stats['assigned']);
+        $this->assertSame(1, $stats['skipped_stale']);
+        $this->assertDatabaseHas('gate_allocations', ['flight_id' => $fresh->id]);
+        $this->assertDatabaseMissing('gate_allocations', ['flight_id' => $stale->id]);
+    }
+
+    public function test_never_attempted_flights_are_considered_before_blocked_ones(): void
+    {
+        Gate::factory()->create();
+
+        // An older flight the allocator has already tried and failed to place.
+        $blocked = Flight::factory()->create(['first_seen_at' => now()->subHours(3)]);
+        $blocked->forceFill(['allocation_attempted_at' => now()->subMinutes(2)])->save();
+
+        $fresh = Flight::factory()->create(['first_seen_at' => now()->subMinutes(5)]);
+
+        $stats = $this->service->assignUnallocatedFlights(1);
+
+        // The batch of 1 goes to the fresh flight, not the blocked veteran.
+        $this->assertSame(1, $stats['processed']);
+        $this->assertDatabaseHas('gate_allocations', ['flight_id' => $fresh->id]);
+        $this->assertDatabaseMissing('gate_allocations', ['flight_id' => $blocked->id]);
+    }
+
+    public function test_blocked_flights_rotate_through_the_batch_instead_of_monopolizing_it(): void
+    {
+        // No gates: every attempt fails, so without rotation the same oldest
+        // flight would fill a batch of 1 on every run.
+        $older = Flight::factory()->create(['first_seen_at' => now()->subHours(2)]);
+        $newer = Flight::factory()->create(['first_seen_at' => now()->subHour()]);
+
+        $this->service->assignUnallocatedFlights(1);
+
+        $this->assertNotNull($older->fresh()->allocation_attempted_at);
+        $this->assertNull($newer->fresh()->allocation_attempted_at);
+
+        $this->service->assignUnallocatedFlights(1);
+
+        // The second run considered the other flight, not the first again.
+        $this->assertNotNull($newer->fresh()->allocation_attempted_at);
     }
 }

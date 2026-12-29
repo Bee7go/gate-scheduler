@@ -6,6 +6,7 @@ use App\Models\Flight;
 use App\Models\Gate;
 use App\Models\GateAllocation;
 use App\Services\GateAllocation\Strategies\GateSelectionStrategyInterface;
+use DateTimeInterface;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -21,9 +22,9 @@ class GateAllocatorService
     /**
      * Process unallocated flights and assign them to gates
      *
-     * @return array{processed: int, assigned: int, unassigned: int, errors: list<int>}
+     * @return array{processed: int, assigned: int, unassigned: int, skipped_stale: int, errors: list<int>}
      *
-     * @scramble-return array{processed: int, assigned: int, unassigned: int, errors: list<int>}
+     * @scramble-return array{processed: int, assigned: int, unassigned: int, skipped_stale: int, errors: list<int>}
      */
     public function assignUnallocatedFlights(int $limit = 100): array
     {
@@ -31,12 +32,26 @@ class GateAllocatorService
             throw new InvalidArgumentException('Limit must be greater than 0.');
         }
 
-        $flights = $this->getUnallocatedFlights($limit);
+        $cutoff = now()->subHours((int) config('services.gates.allocation_max_age_hours'));
+
+        $flights = $this->getUnallocatedFlights($limit, $cutoff);
+
+        // Stamp the whole batch up front: an attempt counts for the rotation
+        // whether it ends assigned, unassigned, or in an error.
+        if ($flights->isNotEmpty()) {
+            Flight::whereIn('id', $flights->pluck('id'))
+                ->update(['allocation_attempted_at' => now()]);
+        }
 
         $stats = [
             'processed' => 0,
             'assigned' => 0,
             'unassigned' => 0,
+            'skipped_stale' => Flight::query()
+                ->doesntHave('gateAllocation')
+                ->whereNotNull('first_seen_at')
+                ->where('first_seen_at', '<', $cutoff)
+                ->count(),
             'errors' => [],
         ];
 
@@ -110,11 +125,21 @@ class GateAllocatorService
     /**
      * Fetch flights waiting for allocation
      */
-    private function getUnallocatedFlights(int $limit): Collection
+    /**
+     * Never-attempted flights come first (fresh arrivals get a gate at once),
+     * then the least recently attempted — so a blocked backlog rotates through
+     * the bounded batch instead of monopolizing it and starving new flights.
+     * The null check is spelled out because SQLite and Postgres disagree on
+     * where ASC puts NULLs.
+     */
+    private function getUnallocatedFlights(int $limit, DateTimeInterface $cutoff): Collection
     {
         return Flight::query()
             ->doesntHave('gateAllocation')
             ->whereNotNull('first_seen_at')
+            ->where('first_seen_at', '>=', $cutoff)
+            ->orderByRaw('(allocation_attempted_at is not null) asc')
+            ->orderBy('allocation_attempted_at')
             ->orderBy('first_seen_at')
             ->limit($limit)
             ->get(['id', 'first_seen_at']);

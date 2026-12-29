@@ -65,7 +65,7 @@ class OpenSkyServiceFetchFlightsTest extends TestCase
 
     /**
      * Ensure storeFlights performs upsert semantics and does not create duplicate
-     * rows for existing aircraft-airport-direction combinations.
+     * rows when the same visit (aircraft, airport, direction, firstSeen) recurs.
      */
     public function test_store_flights_does_not_insert_duplicates_for_existing_flights(): void
     {
@@ -75,7 +75,7 @@ class OpenSkyServiceFetchFlightsTest extends TestCase
         $payload = [
             [
                 'icao24' => $f1->icao24,
-                'firstSeen' => now()->subHour()->timestamp,
+                'firstSeen' => $f1->first_seen_at->getTimestamp(),
                 'lastSeen' => now()->timestamp,
             ],
             [
@@ -258,5 +258,99 @@ class OpenSkyServiceFetchFlightsTest extends TestCase
 
         // The empty payload becomes the cached fallback for later degraded runs.
         $this->assertSame([], Cache::get(self::FALLBACK_KEY));
+    }
+
+    public function test_a_rejected_token_is_refreshed_and_the_fetch_retried(): void
+    {
+        Http::fake([
+            'https://auth.opensky.test/oauth/token' => Http::sequence()
+                ->push(['access_token' => 'stale-token', 'expires_in' => 1800])
+                ->push(['access_token' => 'fresh-token', 'expires_in' => 1800]),
+            'https://opensky-network.org/api/flights/arrival*' => Http::sequence()
+                ->push(['error' => 'unauthorized'], 401)
+                ->push([['icao24' => 'abc123', 'firstSeen' => 1736510400, 'lastSeen' => 1736512200]]),
+        ]);
+
+        $result = $this->service->fetchFlightsWithStatus('EHAM', 'arrival');
+
+        $this->assertTrue($result->isAvailable());
+        $this->assertSame(FlightFetchResult::SOURCE_LIVE, $result->source);
+        $this->assertCount(1, $result->flights);
+
+        // The 401 bought exactly one fresh token, and the retry carried it.
+        $requests = collect(Http::recorded());
+        $this->assertSame(2, $requests->filter(fn ($pair) => str_contains($pair[0]->url(), 'oauth/token'))->count());
+        $lastFlightsRequest = $requests->last(fn ($pair) => str_contains($pair[0]->url(), 'flights/arrival'))[0];
+        $this->assertSame('Bearer fresh-token', $lastFlightsRequest->header('Authorization')[0]);
+    }
+
+    public function test_a_second_401_fails_without_refreshing_again(): void
+    {
+        Http::fake([
+            'https://auth.opensky.test/oauth/token' => Http::sequence()
+                ->push(['access_token' => 'stale-token'])
+                ->push(['access_token' => 'fresh-token']),
+            'https://opensky-network.org/api/flights/arrival*' => Http::response(['error' => 'unauthorized'], 401),
+        ]);
+
+        $result = $this->service->fetchFlightsWithStatus('EHAM', 'arrival');
+
+        $this->assertFalse($result->isAvailable());
+        $this->assertSame('non_retryable_error', $result->reason);
+
+        // One refresh, no loop: exactly two token requests in total.
+        $this->assertSame(
+            2,
+            collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'oauth/token'))->count(),
+        );
+    }
+
+    public function test_the_token_cache_honors_the_tokens_own_lifetime(): void
+    {
+        Http::fake([
+            'https://auth.opensky.test/oauth/token' => Http::response(['access_token' => 't1', 'expires_in' => 120]),
+        ]);
+
+        $auth = new OpenSkyAuthService;
+        $auth->getAccessToken();
+        $auth->getAccessToken();
+
+        // Cached for expires_in minus the safety margin (60s), not a fixed 55 minutes.
+        Http::assertSentCount(1);
+
+        $this->travel(61)->seconds();
+        $auth->getAccessToken();
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_returning_aircraft_becomes_a_new_flight_visit(): void
+    {
+        $firstVisit = 1736510400;  // 2025-01-10 12:00
+        $secondVisit = 1736596800; // 2025-01-11 12:00
+
+        $this->service->storeFlights(
+            [['icao24' => 'abc123', 'firstSeen' => $firstVisit, 'lastSeen' => $firstVisit + 600]],
+            'EHAM', 'arrival',
+        );
+        $this->service->storeFlights(
+            [['icao24' => 'abc123', 'firstSeen' => $secondVisit, 'lastSeen' => $secondVisit + 600]],
+            'EHAM', 'arrival',
+        );
+
+        // Same aircraft, new visit: a second row, allocatable on its own.
+        $this->assertSame(2, Flight::count());
+
+        // A re-sync of the same visit only refreshes last_seen_at.
+        $this->service->storeFlights(
+            [['icao24' => 'abc123', 'firstSeen' => $secondVisit, 'lastSeen' => $secondVisit + 1200]],
+            'EHAM', 'arrival',
+        );
+
+        $this->assertSame(2, Flight::count());
+        $this->assertSame(
+            $secondVisit + 1200,
+            Flight::where('first_seen_at', date('Y-m-d H:i:s', $secondVisit))->first()->last_seen_at->getTimestamp(),
+        );
     }
 }

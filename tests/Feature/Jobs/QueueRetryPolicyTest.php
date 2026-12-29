@@ -8,6 +8,7 @@ use App\Models\Gate;
 use App\Services\Flights\FlightSyncService;
 use App\Services\Flights\OpenSkyCircuitBreaker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +44,10 @@ class QueueRetryPolicyTest extends TestCase
 
     public function test_sync_flights_job_fetches_and_allocates_when_processed(): void
     {
+        // The faked flights are first seen 2025-01-10 12:00; the allocator
+        // skips flights older than its staleness cutoff, so freeze the clock.
+        Carbon::setTestNow(Carbon::parse('2025-01-10 13:00:00'));
+
         Gate::factory()->count(2)->create();
 
         Http::fake([

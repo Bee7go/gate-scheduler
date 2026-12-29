@@ -10,7 +10,7 @@ class GreedyGateSelectionStrategy implements GateSelectionStrategyInterface
 {
     public function getOrderedGates(DateTimeInterface $flightStart): Collection
     {
-        return Gate::orderBy('code')->get();
+        return Gate::all()->sortBy('code', SORT_NATURAL)->values();
     }
 
     public function onGateAllocated(Gate $gate): void

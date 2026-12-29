@@ -143,7 +143,8 @@ What the database keeps and for how long. Pruning runs daily at 03:30 via
 | Idempotency records | Pruned after the 24-hour replay window | Hold encrypted response bodies; kept no longer than replays need |
 | Sync runs | Pruned after 90 days (`SYNC_RUN_RETENTION_DAYS`) | A sync every 2 minutes is ~263k rows/year; 90 days of history is plenty for `/system/status` and trend analysis |
 | Failed jobs | Pruned after 14 days (`queue:prune-failed`) | Enough time to investigate and retry |
-| Flights, allocations, unavailabilities | Kept indefinitely | Operational history; export and archive externally if volume ever demands it |
+| Flights without a gate | Pruned after 7 days (`UNALLOCATED_FLIGHT_RETENTION_DAYS`) | The allocator skips flights older than 24h (`GATE_ALLOCATION_MAX_AGE_HOURS`), so a never-allocated flight has no further use |
+| Allocated flights, allocations, unavailabilities | Kept indefinitely | Operational history read by statistics (up to 92-day periods); export and archive externally if volume ever demands it |
 
 ## Backups and Restore
 

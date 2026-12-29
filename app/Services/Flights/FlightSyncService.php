@@ -38,6 +38,8 @@ class FlightSyncService
      * (API, queued job, console command) can never overlap.
      *
      * @throws SyncInProgressException when another sync holds the lock
+     *
+     * @scramble-return array{arrivals_fetched: int, departures_fetched: int, allocation: array{processed: int, assigned: int, unassigned: int, skipped_stale: int, errors: list<int>}, status: string, failure_reason: string|null}
      */
     public function sync(string $trigger = 'manual'): array
     {
@@ -109,6 +111,11 @@ class FlightSyncService
             $summary['allocation'] = $this->gateAllocator->assignUnallocatedFlights();
 
             $status = $this->resolveStatus($arrivals, $departures);
+            // The caller sees what the run record sees: a sync that fell back
+            // or fetched nothing must not read as a quiet success.
+            $summary['status'] = $status;
+            $summary['failure_reason'] = $this->resolveFailureReason($arrivals, $departures);
+
             $syncRun->update([
                 'status' => $status,
                 'arrivals_source' => $arrivals->source,
@@ -116,7 +123,7 @@ class FlightSyncService
                 'arrivals_fetched' => $summary['arrivals_fetched'],
                 'departures_fetched' => $summary['departures_fetched'],
                 'allocation_summary' => $summary['allocation'],
-                'failure_reason' => $this->resolveFailureReason($arrivals, $departures),
+                'failure_reason' => $summary['failure_reason'],
                 'finished_at' => now(),
             ]);
 

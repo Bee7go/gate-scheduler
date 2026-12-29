@@ -34,6 +34,9 @@ class SyncObservabilityTest extends TestCase
         $summary = (new FlightSyncService($openSky, $allocator))->sync('command');
 
         $this->assertSame(0, $summary['arrivals_fetched']);
+        // The caller sees the run's outcome, not just counts.
+        $this->assertSame('completed', $summary['status']);
+        $this->assertNull($summary['failure_reason']);
         $this->assertDatabaseHas('sync_runs', [
             'trigger' => 'command',
             'status' => 'completed',
@@ -79,7 +82,11 @@ class SyncObservabilityTest extends TestCase
         $allocator = Mockery::mock(GateAllocatorService::class);
         $allocator->shouldReceive('assignUnallocatedFlights')->once()->andReturn([]);
 
-        (new FlightSyncService($openSky, $allocator))->sync('manual');
+        $summary = (new FlightSyncService($openSky, $allocator))->sync('manual');
+
+        // A failed fetch must not read as a quiet success to the caller.
+        $this->assertSame('failed', $summary['status']);
+        $this->assertSame('arrivals_request_failed_after_retries', $summary['failure_reason']);
 
         $this->assertDatabaseHas('sync_runs', [
             'trigger' => 'manual',

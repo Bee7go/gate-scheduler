@@ -3,6 +3,7 @@
 use App\Jobs\GenerateGateAllocationReportJob;
 use App\Jobs\SyncFlightsJob;
 use App\Models\AccessToken;
+use App\Models\Flight;
 use App\Models\IdempotencyKey;
 use App\Models\SyncRun;
 use Illuminate\Support\Facades\Schedule;
@@ -22,7 +23,8 @@ Schedule::command('queue:prune-failed --hours=336')
 // Data retention (documented in docs/DEPLOYMENT.md): idempotency records
 // hold encrypted response bodies and drop when their replay window closes;
 // expired bearer tokens leave after a short grace period; sync-run history
-// is kept for 90 days by default.
-Schedule::command('model:prune', ['--model' => [AccessToken::class, IdempotencyKey::class, SyncRun::class]])
+// is kept for 90 days by default; flights that never received a gate age
+// out after a week (allocated flights stay — statistics read them).
+Schedule::command('model:prune', ['--model' => [AccessToken::class, Flight::class, IdempotencyKey::class, SyncRun::class]])
     ->dailyAt('03:30')
     ->withoutOverlapping();

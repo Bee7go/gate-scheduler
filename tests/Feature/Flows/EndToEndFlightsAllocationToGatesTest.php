@@ -7,6 +7,7 @@ use App\Models\Gate;
 use App\Models\GateAllocation;
 use App\Models\GateUnavailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -16,6 +17,10 @@ class EndToEndFlightsAllocationToGatesTest extends TestCase
 
     public function test_end_to_end_fetch_store_and_allocate_flights_via_artisan_commands(): void
     {
+        // The fixture flights are first seen 2025-01-10 12:00; the allocator
+        // skips flights older than its staleness cutoff, so freeze the clock.
+        Carbon::setTestNow(Carbon::parse('2025-01-10 13:00:00'));
+
         // create 3 gates, one is in maintenance
         $g1 = Gate::factory()->create();
 

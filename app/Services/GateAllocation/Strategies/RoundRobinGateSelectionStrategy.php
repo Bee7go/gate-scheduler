@@ -13,7 +13,7 @@ class RoundRobinGateSelectionStrategy implements GateSelectionStrategyInterface
 
     public function getOrderedGates(DateTimeInterface $flightStart): Collection
     {
-        $gates = Gate::orderBy('code')->get();
+        $gates = Gate::all()->sortBy('code', SORT_NATURAL)->values();
         if ($gates->isEmpty()) {
             return $gates;
         }

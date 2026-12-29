@@ -69,9 +69,12 @@ class OpenSkyService
             ->where('direction', $direction)
             ->count();
 
+        // Keyed per visit: a returning aircraft (new firstSeen) becomes a new
+        // flight row eligible for allocation; re-syncs of the same visit only
+        // refresh last_seen_at.
         Flight::upsert(
             $rows,
-            ['icao24', 'airport_icao', 'direction'],
+            ['icao24', 'airport_icao', 'direction', 'first_seen_at'],
             ['last_seen_at']
         );
 
@@ -177,6 +180,8 @@ class OpenSkyService
                 'end' => $end,
             ]);
 
+            $tokenRefreshed = false;
+
             for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
                 try {
                     $response = Http::withToken($accessToken)
@@ -223,6 +228,25 @@ class OpenSkyService
                         $breaker->recordSuccess($airport, $direction);
 
                         return new FlightFetchResult([], FlightFetchResult::SOURCE_LIVE);
+                    }
+
+                    // A 401 usually means the cached token outlived its real
+                    // lifetime: discard it and retry once with a fresh one
+                    // before treating the failure as real.
+                    if ($status === 401 && ! $tokenRefreshed) {
+                        $tokenRefreshed = true;
+
+                        Log::warning('OpenSky rejected the token; retrying with a fresh one', [
+                            'airport' => $airport,
+                            'direction' => $direction,
+                        ]);
+
+                        $this->authService->forgetToken();
+                        $accessToken = $this->authService->getAccessToken();
+
+                        $attempt--; // the refresh retry does not consume an attempt
+
+                        continue;
                     }
 
                     $isRetryableStatus = $status === 429 || $status >= 500;

@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\AccessToken;
+use App\Models\Flight;
+use App\Models\Gate;
+use App\Models\GateAllocation;
 use App\Models\SyncRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,5 +43,32 @@ class RetentionTest extends TestCase
 
         // Only the token expired longer than the grace period is dropped.
         $this->assertSame(2, AccessToken::count());
+    }
+
+    public function test_only_old_unallocated_flights_are_prunable(): void
+    {
+        $gate = Gate::factory()->create();
+
+        $oldAllocated = Flight::factory()->create();
+        $oldAllocated->forceFill(['created_at' => now()->subDays(30)])->save();
+        GateAllocation::create([
+            'gate_id' => $gate->id,
+            'flight_id' => $oldAllocated->id,
+            'occupied_from' => now()->subDays(30),
+            'occupied_until' => now()->subDays(30)->addMinutes(90),
+        ]);
+
+        $oldUnallocated = Flight::factory()->create();
+        $oldUnallocated->forceFill(['created_at' => now()->subDays(8)])->save();
+
+        $recentUnallocated = Flight::factory()->create();
+
+        $this->artisan('model:prune', ['--model' => [Flight::class]]);
+
+        // Allocated flights stay (statistics read them); only the stale
+        // never-allocated one leaves.
+        $this->assertNull(Flight::find($oldUnallocated->id));
+        $this->assertNotNull(Flight::find($oldAllocated->id));
+        $this->assertNotNull(Flight::find($recentUnallocated->id));
     }
 }
